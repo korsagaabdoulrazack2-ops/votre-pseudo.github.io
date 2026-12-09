@@ -3,10 +3,7 @@ name: Brouillon TikTok Matinal
 on:
   schedule:
     - cron: '0 7 * * *' # Tous les matins à 07h00 GMT (heure de Ouagadougou)
-  workflow_dispatch: # Permet de lancer un test manuel en 1 clic
-
-permissions:
-  contents: write
+  workflow_dispatch:
 
 jobs:
   publier-brouillon:
@@ -23,25 +20,10 @@ jobs:
       - name: Installer les dépendances
         run: pip install -r requirements.txt
 
-      - name: Générer la vidéo
+      - name: Générer la vidéo et envoyer sur TikTok
         env:
           COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
           TIKTOK_ACCOUNT_ID: ${{ secrets.TIKTOK_ACCOUNT_ID }}
         run: |
           python auto_tiktok.py
-
-      - name: Publier daily_news.mp4 sur GitHub Pages
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
-          git add daily_news.mp4
-          git commit -m "Video actu du matin" || exit 0
-          git push
-
-      - name: Attendre 45s le déploiement GitHub Pages puis envoyer sur TikTok
-        env:
-          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
-          TIKTOK_ACCOUNT_ID: ${{ secrets.TIKTOK_ACCOUNT_ID }}
-        run: |
-          sleep 45
           python auto_tiktok.py --upload
