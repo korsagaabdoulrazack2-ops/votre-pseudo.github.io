@@ -7,8 +7,9 @@ from moviepy.editor import ImageClip
 from composio import ComposioToolSet, Action
 
 # 1. Récupérer la dernière actualité du Burkina Faso
-domaine_news = "https://google.com"
-RSS_URL = f"https://{domaine_news}/rss/search?q=Burkina+Faso+Ouagadougou&hl=fr&gl=BF&ceid=BF:fr"
+hote = "news" + ".google.com"
+RSS_URL = f"https://{hote}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr"
+
 feed = feedparser.parse(RSS_URL)
 
 if not feed.entries:
@@ -45,8 +46,9 @@ print("Vidéo daily_news.mp4 générée avec succès !")
 
 # 4. Envoyer sur TikTok uniquement si l'argument "--upload" est passé
 if "--upload" in sys.argv:
-    domaine_gh = "korsagaabdoulrazack2-ops.github.io"
-    VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
+    domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
+VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
+
     legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
     toolset = ComposioToolSet(api_key=os.environ["COMPOSIO_API_KEY"])
