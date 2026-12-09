@@ -28,7 +28,7 @@ jobs:
           COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
           TIKTOK_ACCOUNT_ID: ${{ secrets.TIKTOK_ACCOUNT_ID }}
         run: |
-          python auto_tiktok.py || true
+          python auto_tiktok.py
 
       - name: Publier daily_news.mp4 sur GitHub Pages
         run: |
@@ -44,4 +44,4 @@ jobs:
           TIKTOK_ACCOUNT_ID: ${{ secrets.TIKTOK_ACCOUNT_ID }}
         run: |
           sleep 45
-          python auto_tiktok.py
+          python auto_tiktok.py --upload
