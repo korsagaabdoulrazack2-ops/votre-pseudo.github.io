@@ -51,6 +51,7 @@ resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
     arguments={"video_url": VIDEO_PUBLIC_URL, "title": legende[:150]},
     connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
+    user_id="pg-test-d412b149-23d0-42ca-b65a-4239a37f2450",
     dangerously_skip_version_check=True
 )
 print("Resultat TikTok :", resultat)
