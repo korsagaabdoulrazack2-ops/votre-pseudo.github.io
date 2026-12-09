@@ -50,7 +50,7 @@ composio = Composio(api_key=os.environ["COMPOSIO_API_KEY"])
 resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
     arguments={"video_url": VIDEO_PUBLIC_URL, "title": legende[:150]},
-    connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"]
+    connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
     dangerously_skip_version_check=True
 )
 print("Resultat TikTok :", resultat)
