@@ -1,0 +1,5 @@
+feedparser
+Pillow
+moviepy==1.0.3
+composio-core
+requests
