@@ -46,13 +46,13 @@ print("Vidéo daily_news.mp4 générée avec succès !")
 
 # 4. Envoyer sur TikTok uniquement si l'argument "--upload" est passé
 if "--upload" in sys.argv:
-    domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
+domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
 VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
 
-    legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
+legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
-    toolset = ComposioToolSet(api_key=os.environ["COMPOSIO_API_KEY"])
-    resultat = toolset.execute_action(
+toolset = ComposioToolSet(api_key=os.environ["COMPOSIO_API_KEY"])
+resultat = toolset.execute_action(
         action=Action.TIKTOK_UPLOAD_VIDEO,
         params={
             "video_url": VIDEO_PUBLIC_URL,
