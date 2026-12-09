@@ -4,7 +4,7 @@ import textwrap
 import feedparser
 from PIL import Image, ImageDraw, ImageFont
 from moviepy.editor import ImageClip
-from composio import ComposioToolSet, Action
+from composio import Composio
 
 if "--upload" not in sys.argv:
     hote = "news" + ".google.com"
@@ -46,10 +46,10 @@ domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
 VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
 legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
-toolset = ComposioToolSet(api_key=os.environ["COMPOSIO_API_KEY"])
-resultat = toolset.execute_action(
-    action=Action.TIKTOK_UPLOAD_VIDEO,
-    params={"video_url": VIDEO_PUBLIC_URL, "title": legende[:150]},
+composio = Composio(api_key=os.environ["COMPOSIO_API_KEY"])
+resultat = composio.tools.execute(
+    slug="TIKTOK_UPLOAD_VIDEO",
+    arguments={"video_url": VIDEO_PUBLIC_URL, "title": legende[:150]},
     connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"]
 )
 print("Resultat TikTok :", resultat)
