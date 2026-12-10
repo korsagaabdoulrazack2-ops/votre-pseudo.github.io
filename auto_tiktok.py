@@ -14,9 +14,9 @@ if "--upload" not in sys.argv:
     # 1. Récupérer l'actualité
     hote_g = "news" + ".google.com"
     sources_rss = [
-        f"https://{hote_g}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr",
-        "https://burkina24.com",
-        "https://lefaso.net"
+       f"https://{hote_g}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr",
+        "https://burkina24" + ".com/feed/",
+        "https://lefaso" + ".net/spip.php?page=backend"
     ]
 
     titre = ""
@@ -40,20 +40,14 @@ if "--upload" not in sys.argv:
     with open("titre.txt", "w", encoding="utf-8") as f:
         f.write(titre)
 
-    # 2. Télécharger une vraie police moderne (Montserrat Bold)
-    font_url = "https://github.com"
-    font_reg_url = "https://github.com"
-    if not os.path.exists("font_bold.ttf"):
-        with open("font_bold.ttf", "wb") as f:
-            f.write(requests.get(font_url).content)
-    if not os.path.exists("font_reg.ttf"):
-        with open("font_reg.ttf", "wb") as f:
-            f.write(requests.get(font_reg_url).content)
+        font_bold_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_reg_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
-    font_logo = ImageFont.truetype("font_bold.ttf", 48)
-    font_badge = ImageFont.truetype("font_bold.ttf", 36)
-    font_titre = ImageFont.truetype("font_bold.ttf", 68)
-    font_footer = ImageFont.truetype("font_reg.ttf", 36)
+    font_logo = ImageFont.truetype(font_bold_path, 48)
+    font_badge = ImageFont.truetype(font_bold_path, 36)
+    font_titre = ImageFont.truetype(font_bold_path, 64)
+    font_footer = ImageFont.truetype(font_reg_path, 36)
+
 
     # 3. Créer un fond moderne avec dégradé sombre et accents Burkina Faso
     img = Image.new("RGB", (1080, 1920), color=(12, 16, 28))
