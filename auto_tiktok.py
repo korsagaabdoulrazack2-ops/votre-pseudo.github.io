@@ -48,7 +48,7 @@ legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
 composio = Composio(
     api_key=os.environ["COMPOSIO_API_KEY"],
-    dangerously_allow_auto_upload_download_files=True
+    file_upload_dirs=[os.getcwd()]
 )
 resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
@@ -61,3 +61,4 @@ resultat = composio.tools.execute(
     dangerously_skip_version_check=True
 )
 print("Resultat TikTok :", resultat)
+
