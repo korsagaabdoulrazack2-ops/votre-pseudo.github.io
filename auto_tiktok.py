@@ -5,6 +5,8 @@ import feedparser
 from PIL import Image, ImageDraw, ImageFont
 from moviepy.editor import ImageClip
 from composio import Composio
+from composio.core.models._files import FileUploadable
+
 
 if "--upload" not in sys.argv:
     hote = "news" + ".google.com"
@@ -50,10 +52,17 @@ composio = Composio(
     api_key=os.environ["COMPOSIO_API_KEY"],
     file_upload_dirs=[os.getcwd()]
 )
+fichier_pret = FileUploadable.from_path(
+    client=composio.client,
+    path=os.path.join(os.getcwd(), "daily_news.mp4"),
+    tool="TIKTOK_UPLOAD_VIDEO",
+    toolkit="tiktok",
+    file_upload_allowlist=[os.getcwd()]
+)
 resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
     arguments={
-        "file_to_upload": os.path.join(os.getcwd(), "daily_news.mp4"),
+        "file_to_upload": fichier_pret,
         "title": legende[:150]
     },
     connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
@@ -61,4 +70,5 @@ resultat = composio.tools.execute(
     dangerously_skip_version_check=True
 )
 print("Resultat TikTok :", resultat)
+
 
