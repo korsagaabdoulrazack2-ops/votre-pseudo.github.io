@@ -1,4 +1,3 @@
-import base64
 import os
 import sys
 import textwrap
@@ -47,18 +46,14 @@ domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
 VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
 legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
-with open("daily_news.mp4", "rb") as video_file:
-    video_b64 = base64.b64encode(video_file.read()).decode("utf-8")
-
-composio = Composio(api_key=os.environ["COMPOSIO_API_KEY"])
+composio = Composio(
+    api_key=os.environ["COMPOSIO_API_KEY"],
+    dangerously_allow_auto_upload_download_files=True
+)
 resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
     arguments={
-        "file_to_upload": {
-            "name": "daily_news.mp4",
-            "mimetype": "video/mp4",
-            "content": video_b64
-        },
+        "file_to_upload": os.path.join(os.getcwd(), "daily_news.mp4"),
         "title": legende[:150]
     },
     connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
