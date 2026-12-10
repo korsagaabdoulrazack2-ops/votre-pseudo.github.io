@@ -7,14 +7,31 @@ from moviepy.editor import ImageClip
 from composio import Composio
 from composio.core.models._files import FileUploadable
 
-
 if "--upload" not in sys.argv:
-    hote = "news" + ".google.com"
-    RSS_URL = f"https://{hote}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr"
-    feed = feedparser.parse(RSS_URL)
-    article = feed.entries[0]
-    titre = article.title.split(" - ")[0]
-    source = article.source.title if hasattr(article, "source") else "Actualites BF"
+    hote_g = "news" + ".google.com"
+    sources_rss = [
+        f"https://{hote_g}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr",
+        "https://burkina24.com",
+        "https://lefaso.net"
+    ]
+
+    titre = ""
+    source = "Ouaga Infos"
+    for url in sources_rss:
+        feed = feedparser.parse(url, agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        if feed.entries:
+            article = feed.entries[0]
+            titre = article.title.split(" - ")[0].strip()
+            if hasattr(article, "source") and hasattr(article.source, "title"):
+                source = article.source.title
+            elif "burkina24" in url:
+                source = "Burkina24"
+            elif "lefaso" in url:
+                source = "Lefaso.net"
+            break
+
+    if not titre:
+        titre = "Flash Info Burkina Faso : Suivez toute l'actualite du jour sur Ouaga Infos"
 
     with open("titre.txt", "w", encoding="utf-8") as f:
         f.write(titre)
@@ -38,14 +55,12 @@ if "--upload" not in sys.argv:
 
     clip = ImageClip("slide_actu.png").set_duration(8)
     clip.write_videofile("daily_news.mp4", fps=24, codec="libx264", audio=False)
-    print("OK VIDEO GENEREE")
+    print("OK VIDEO GENEREE :", titre)
     sys.exit(0)
 
 with open("titre.txt", "r", encoding="utf-8") as f:
     titre = f.read().strip()
 
-domaine_gh = "korsagaabdoulrazack2-ops" + ".github.io"
-VIDEO_PUBLIC_URL = f"https://{domaine_gh}/votre-pseudo.github.io/daily_news.mp4"
 legende = f"{titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
 
 composio = Composio(
@@ -70,5 +85,3 @@ resultat = composio.tools.execute(
     dangerously_skip_version_check=True
 )
 print("Resultat TikTok :", resultat)
-
-
