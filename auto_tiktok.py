@@ -68,12 +68,13 @@ composio = Composio(
     file_upload_dirs=[os.getcwd()]
 )
 fichier_pret = FileUploadable.from_path(
-    client=composio.client,
-    path=os.path.join(os.getcwd(), "daily_news.mp4"),
+    composio.client,
+    os.path.join(os.getcwd(), "daily_news.mp4"),
     tool="TIKTOK_UPLOAD_VIDEO",
     toolkit="tiktok",
     file_upload_allowlist=[os.getcwd()]
 )
+
 resultat = composio.tools.execute(
     slug="TIKTOK_UPLOAD_VIDEO",
     arguments={
