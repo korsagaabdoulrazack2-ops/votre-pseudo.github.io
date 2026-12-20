@@ -11,7 +11,8 @@ import feedparser
 import edge_tts
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance
-from moviepy.editor import VideoClip, AudioFileClip, concatenate_videoclips
+from moviepy.editor import VideoClip, AudioFileClip, CompositeAudioClip, concatenate_videoclips
+from moviepy.audio.AudioClip import AudioArrayClip
 from composio import Composio
 from composio.core.models._files import FileUploadable
 
@@ -25,10 +26,27 @@ IMAGES_SECOURS = [
     "https://upload" + ".wikimedia.org/wikipedia/commons/thumb/2/29/Place_des_Nations_Unies_Ouagadougou.jpg/1280px-Place_des_Nations_Unies_Ouagadougou.jpg",
 ]
 
+MOTS_CLES_FORTS = {
+    "ouagadougou": 3, "bobo": 2, "étalons": 4, "etalons": 4, "football": 3,
+    "can": 3, "fespaco": 4, "route": 3, "routes": 3, "pont": 2,
+    "énergie": 3, "energie": 3, "sonabel": 4, "eau": 3, "onea": 4,
+    "prix": 4, "carburant": 4, "salaire": 4, "emploi": 3, "jeunes": 3,
+    "santé": 3, "sante": 3, "hôpital": 3, "hopital": 3, "école": 3, "ecole": 3,
+    "université": 3, "universite": 3, "traoré": 3, "traore": 3, "aes": 3,
+    "douanes": 3, "diaspora": 3, "sécurité": 3, "securite": 3, "record": 3,
+}
+
 def nettoyer_texte(texte):
     sans_balises = re.sub(r"<[^>]+>", " ", texte or "")
     propre = html.unescape(sans_balises)
     return re.sub(r"\s+", " ", propre).strip()
+
+def calculer_score_sujet(titre, resume):
+    texte = f"{titre} {resume}".lower()
+    score = sum(poids for mot, poids in MOTS_CLES_FORTS.items() if mot in texte)
+    if 35 <= len(titre) <= 95:
+        score += 2
+    return score
 
 def extraire_image_url(article, index=0):
     if hasattr(article, "media_content") and article.media_content:
@@ -73,11 +91,11 @@ def recuperer_actus(limite=3):
         ("Lefaso.net", "https://lefaso" + ".net/spip.php?page=backend"),
         ("Actualites BF", f"https://{hote_g}/rss/search?q=Burkina+Faso&hl=fr&gl=FR&ceid=FR:fr"),
     ]
-    actus = []
+    candidats = []
     vus = set()
     for nom_source, url in sources:
         feed = feedparser.parse(url, agent=HEADERS["User-Agent"])
-        for entry in feed.entries:
+        for entry in feed.entries[:12]:
             titre = nettoyer_texte(entry.get("title", "")).split(" - ")[0].strip()
             cle = titre.lower()[:40]
             if len(titre) < 18 or cle in vus:
@@ -86,28 +104,38 @@ def recuperer_actus(limite=3):
             resume = nettoyer_texte(entry.get("summary", "") or entry.get("description", ""))
             if resume.lower().startswith(titre.lower()[:25]):
                 resume = resume[len(titre):].lstrip(" .:-")
-            resume = resume[:190].rsplit(" ", 1)[0] if len(resume) > 190 else resume
+            resume = resume[:180].rsplit(" ", 1)[0] if len(resume) > 180 else resume
             src = nom_source
             if hasattr(entry, "source") and hasattr(entry.source, "title"):
                 src = entry.source.title
-            img_url = extraire_image_url(entry, len(actus))
-            print(f"INFO {len(actus) + 1} image :", img_url)
-            actus.append({
+            candidats.append({
                 "titre": titre,
                 "resume": resume,
                 "source": src,
-                "image_url": img_url,
+                "entry": entry,
+                "score": calculer_score_sujet(titre, resume),
             })
-            if len(actus) >= limite:
-                return actus
-    if not actus:
-        actus.append({
+
+    candidats.sort(key=lambda item: item["score"], reverse=True)
+    selection = []
+    for idx, item in enumerate(candidats[:limite]):
+        img_url = extraire_image_url(item["entry"], idx)
+        print(f"INFO {idx + 1} (score {item['score']}) image :", img_url)
+        selection.append({
+            "titre": item["titre"],
+            "resume": item["resume"],
+            "source": item["source"],
+            "image_url": img_url,
+        })
+
+    if not selection:
+        selection.append({
             "titre": "L'essentiel de l'actualite du jour au Burkina Faso",
-            "resume": "Retrouvez les faits marquants de la matinee a Ouagadougou et dans les regions.",
+            "resume": "Les faits marquants de la matinee a Ouagadougou et dans les regions.",
             "source": "Ouaga Infos",
             "image_url": IMAGES_SECOURS[0],
         })
-    return actus
+    return selection
 
 def preparer_fond(image_url, index):
     if image_url:
@@ -116,7 +144,7 @@ def preparer_fond(image_url, index):
             if r.ok and "image" in r.headers.get("Content-Type", ""):
                 photo = Image.open(BytesIO(r.content)).convert("RGB")
                 photo = ImageOps.fit(photo, (1200, 2133), method=Image.Resampling.LANCZOS)
-                return ImageEnhance.Brightness(photo).enhance(0.72)
+                return ImageEnhance.Brightness(photo).enhance(0.70)
         except Exception:
             pass
 
@@ -134,15 +162,15 @@ def preparer_fond(image_url, index):
         draw.line([(0, y), (1200, y)], fill=couleur, width=3)
     return fond
 
-def construire_calque_texte(actu, numero, total, date_str):
+def construire_calque_fixe(actu, numero, total, date_str):
     calque = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(calque)
 
-    for y in range(0, 360, 2):
-        alpha = int(190 * (1 - y / 360))
+    for y in range(0, 340, 2):
+        alpha = int(195 * (1 - y / 340))
         draw.rectangle([(0, y), (1080, y + 2)], fill=(8, 10, 18, alpha))
-    for y in range(820, 1920, 2):
-        alpha = int(235 * ((y - 820) / 1100))
+    for y in range(860, 1920, 2):
+        alpha = int(235 * ((y - 860) / 1060))
         draw.rectangle([(0, y), (1080, y + 2)], fill=(8, 10, 18, alpha))
 
     draw.rectangle([(0, 0), (540, 14)], fill=(239, 43, 45, 255))
@@ -150,99 +178,152 @@ def construire_calque_texte(actu, numero, total, date_str):
 
     f_logo = ImageFont.truetype(FONT_BOLD, 44)
     f_badge = ImageFont.truetype(FONT_BOLD, 34)
-    f_titre = ImageFont.truetype(FONT_BOLD, 56)
-    f_resume = ImageFont.truetype(FONT_REG, 36)
+    f_titre = ImageFont.truetype(FONT_BOLD, 46)
     f_bas = ImageFont.truetype(FONT_REG, 30)
 
     draw.text((60, 55), "OUAGA INFOS", fill=(255, 255, 255, 255), font=f_logo)
-    draw.text((60, 112), f"JOURNAL DU {date_str}", fill=(220, 226, 238, 255), font=f_bas)
+    draw.text((60, 112), f"EDITION DU {date_str}", fill=(220, 226, 238, 255), font=f_bas)
 
     draw.rounded_rectangle([(780, 55), (1020, 122)], radius=16, fill=(239, 43, 45, 255))
     draw.text((818, 69), f"INFO {numero}/{total}", fill=(255, 255, 255, 255), font=f_badge)
 
-    lignes_titre = textwrap.wrap(actu["titre"], width=26)[:4]
-    y_cursor = 1040
-    for i, ligne in enumerate(lignes_titre):
-        couleur = (252, 209, 22, 255) if i < 2 else (255, 255, 255, 255)
-        draw.text((60, y_cursor), ligne, fill=couleur, font=f_titre)
-        y_cursor += 72
+    titre_court = " ".join(actu["titre"].split()[:9])
+    y_cursor = 1360
+    for ligne in textwrap.wrap(titre_court, width=30)[:2]:
+        draw.text((60, y_cursor), ligne, fill=(225, 232, 244, 255), font=f_titre)
+        y_cursor += 58
 
-    if actu["resume"]:
-        y_cursor += 18
-        for ligne in textwrap.wrap(actu["resume"], width=40)[:3]:
-            draw.text((60, y_cursor), ligne, fill=(235, 238, 245, 255), font=f_resume)
-            y_cursor += 48
-
-    draw.text((60, 1585), f"Source : {actu['source']}", fill=(195, 205, 222, 255), font=f_bas)
+    draw.text((60, 1565), f"Source : {actu['source']}", fill=(195, 205, 222, 255), font=f_bas)
     return calque
 
-async def synthetiser_voix(texte, chemin):
-    voix = edge_tts.Communicate(texte, "fr-FR-HenriNeural", rate="+8%")
-    await voix.save(chemin)
+def dessiner_karaoke(draw, mots, t, font_k):
+    if not mots:
+        return
+    idx_actif = 0
+    for i, m in enumerate(mots):
+        if t >= m["debut"]:
+            idx_actif = i
+        else:
+            break
 
-def creer_segment(actu, numero, total, date_str, idx):
-    if numero == 1:
-        narration = f"Voici l'essentiel de l'actu au Burkina ce matin. Premier point : {actu['titre']}."
-    else:
-        narration = f"Info numero {numero} : {actu['titre']}."
-    if actu["resume"]:
-        narration += f" {actu['resume']}."
-    if numero == total:
-        narration += " Et toi, qu'en penses-tu ? Dis-le en commentaire et abonne-toi a Ouaga Infos."
+    bloc = (idx_actif // 4) * 4
+    groupe = mots[bloc:bloc + 4]
+    largeurs = []
+    espace = 22
+    for m in groupe:
+        boite = draw.textbbox((0, 0), m["texte"], font=font_k)
+        largeurs.append(boite[2] - boite[0])
 
-    chemin_audio = f"voix_{idx}.mp3"
-    asyncio.run(synthetiser_voix(narration, chemin_audio))
-    audio = AudioFileClip(chemin_audio)
-    duree = max(5.0, audio.duration + 0.45)
+    largeur_totale = sum(largeurs) + espace * (len(groupe) - 1)
+    x = max(50, (1080 - largeur_totale) // 2)
+    y = 1120
 
-    fond = preparer_fond(actu["image_url"], idx)
-    calque = construire_calque_texte(actu, numero, total, date_str)
-    fw, fh = fond.size
-
-    def make_frame(t):
-        progression = min(1.0, t / duree)
-        zoom = 1.0 + 0.08 * progression
-        cw = int(1080 / zoom)
-        ch = int(1920 / zoom)
-        x0 = (fw - cw) // 2
-        y0 = (fh - ch) // 2
-        recadre = fond.crop((x0, y0, x0 + cw, y0 + ch)).resize((1080, 1920), Image.Resampling.BILINEAR)
-        compose = Image.alpha_composite(recadre.convert("RGBA"), calque).convert("RGB")
-        frame = np.array(compose)
-        largeur = min(1080, int(((numero - 1 + progression) / total) * 1080))
-        frame[1640:1652, 0:largeur] = [252, 209, 22]
-        return frame
-
-    return VideoClip(make_frame, duration=duree).set_audio(audio)
-
-if "--upload" not in sys.argv:
-    actus = recuperer_actus(limite=3)
-    date_str = datetime.datetime.now().strftime("%d/%m/%Y")
-    segments = [
-        creer_segment(actu, i + 1, len(actus), date_str, i)
-        for i, actu in enumerate(actus)
-    ]
-    video_finale = concatenate_videoclips(segments, method="compose")
-    video_finale.write_videofile(
-        "daily_news.mp4",
-        fps=24,
-        codec="libx264",
-        audio_codec="aac",
-        ffmpeg_params=["-pix_fmt", "yuv420p"],
+    draw.rounded_rectangle(
+        [(max(36, x - 28), y - 20), (min(1044, x + largeur_totale + 28), y + 86)],
+        radius=20,
+        fill=(10, 12, 20, 195),
     )
-    with open("titre.txt", "w", encoding="utf-8") as f:
-        f.write(actus[0]["titre"])
-    print("OK JOURNAL VIDEO GENERE :", len(actus), "infos")
-    sys.exit(0)
 
+    for j, m in enumerate(groupe):
+        est_actif = (bloc + j) == idx_actif
+        couleur = (252, 209, 22, 255) if est_actif else (255, 255, 255, 255)
+        draw.text((x, y), m["texte"], fill=couleur, font=font_k, stroke_width=3, stroke_fill=(0, 0, 0, 255))
+        x += largeurs[j] + espace
+
+async def synthetiser_voix_et_mots(texte, chemin_audio):
+    communicate = edge_tts.Communicate(texte, "fr-FR-HenriNeural", rate="+10%")
+    mots = []
+    with open(chemin_audio, "wb") as f:
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] == "WordBoundary":
+                debut = chunk["offset"] / 10_000_000.0
+                duree_mot = chunk["duration"] / 10_000_000.0
+                mots.append({
+                    "texte": chunk["text"].upper(),
+                    "debut": debut,
+                    "fin": debut + duree_mot,
+                })
+return mots
+def creer_bip_transition():
+sr = 44100
+duree_bip = 0.16
+t = np.linspace(0, duree_bip, int(sr * duree_bip), endpoint=False)
+onde = 0.12 * np.sin(2 * np.pi * (520 + 280 * t / duree_bip) * t) * np.exp(-14 * t)
+stereo = np.column_stack([onde, onde])
+return AudioArrayClip(stereo, fps=sr)
+def creer_segment(actu, numero, total, date_str, idx):
+if numero == 1:
+narration = f"Trois infos qui bougent au Burkina ce matin, et la derniere fait reagir. Un : {actu['titre']}."
+else:
+narration = f"Info {numero} : {actu['titre']}."
+if actu["resume"]:
+narration += f" {actu['resume']}."
+if numero == total:
+narration += " Et toi, qu'en penses-tu ? Dis-le en commentaire et abonne-toi a Ouaga Infos."
+chemin_audio = f"voix_{idx}.mp3"
+mots = asyncio.run(synthetiser_voix_et_mots(narration, chemin_audio))
+voix_clip = AudioFileClip(chemin_audio)
+duree = max(5.0, voix_clip.duration + 0.40)
+if not mots:
+liste = [w.upper() for w in narration.split()]
+pas = max(0.18, (duree - 0.4) / max(1, len(liste)))
+mots = [{"texte": w, "debut": i * pas, "fin": (i + 1) * pas} for i, w in enumerate(liste)]
+audio_seg = CompositeAudioClip([creer_bip_transition(), voix_clip.set_start(0.05)])
+fond = preparer_fond(actu["image_url"], idx)
+calque = construire_calque_fixe(actu, numero, total, date_str)
+font_k = ImageFont.truetype(FONT_BOLD, 56)
+fw, fh = fond.size
+def make_frame(t):
+progression = min(1.0, t / duree)
+zoom = 1.0 + 0.08 * progression
+cw = int(1080 / zoom)
+ch = int(1920 / zoom)
+x0 = (fw - cw) // 2
+y0 = (fh - ch) // 2
+recadre = fond.crop((x0, y0, x0 + cw, y0 + ch)).resize((1080, 1920), Image.Resampling.BILINEAR)
+compose = Image.alpha_composite(recadre.convert("RGBA"), calque)
+draw_k = ImageDraw.Draw(compose)
+dessiner_karaoke(draw_k, mots, t, font_k)
+frame = np.array(compose.convert("RGB"))
+largeur = min(1080, int(((numero - 1 + progression) / total) * 1080))
+frame[1635:1647, 0:largeur] = [252, 209, 22]
+return frame
+return VideoClip(make_frame, duration=duree).set_audio(audio_seg)
+if "--upload" not in sys.argv:
+actus = recuperer_actus(limite=3)
+date_str = datetime.datetime.now().strftime("%d/%m/%Y")
+segments = [
+creer_segment(actu, i + 1, len(actus), date_str, i)
+for i, actu in enumerate(actus)
+]
+video_finale = concatenate_videoclips(segments, method="compose")
+if os.path.exists("fond_jt.mp3"):
+musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
+if musique.duration < video_finale.duration:
+from moviepy.audio.AudioClip import concatenate_audioclips
+repetitions = int(video_finale.duration // musique.duration) + 1
+musique = concatenate_audioclips([musique] * repetitions)
+musique = musique.subclip(0, video_finale.duration)
+video_finale = video_finale.set_audio(CompositeAudioClip([video_finale.audio, musique]))
+video_finale.write_videofile(
+"daily_news.mp4",
+fps=24,
+codec="libx264",
+audio_codec="aac",
+ffmpeg_params=["-pix_fmt", "yuv420p"],
+)
+with open("titre.txt", "w", encoding="utf-8") as f:
+f.write(actus[0]["titre"])
+print("OK JOURNAL KARAOKE GENERE :", len(actus), "infos")
+sys.exit(0)
 with open("titre.txt", "r", encoding="utf-8") as f:
-    titre = f.read().strip()
-
+titre = f.read().strip()
 legende = f"3 infos Burkina du jour : {titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
-
 composio = Composio(
-    api_key=os.environ["COMPOSIO_API_KEY"],
-    file_upload_dirs=[os.getcwd()],
+api_key=os.environ["COMPOSIO_API_KEY"],
+file_upload_dirs=[os.getcwd()],
 )
 fichier_pret = FileUploadable.from_path(
 composio.client,
