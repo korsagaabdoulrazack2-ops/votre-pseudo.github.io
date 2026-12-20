@@ -245,7 +245,7 @@ async def synthetiser_voix_et_mots(texte, chemin_audio):
                     "debut": debut,
                     "fin": debut + duree_mot,
                 })
-         return mots
+    return mots
 
 def creer_bip_transition():
     sr = 44100
