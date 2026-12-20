@@ -308,7 +308,7 @@ if "--upload" not in sys.argv:
     ]
     video_finale = concatenate_videoclips(segments, method="compose")
 
-        if os.path.exists("fond_jt.mp3"):
+    if os.path.exists("fond_jt.mp3"):
         musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
         if musique.duration < video_finale.duration:
             from moviepy.audio.AudioClip import concatenate_audioclips
