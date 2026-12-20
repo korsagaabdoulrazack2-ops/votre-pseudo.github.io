@@ -3,3 +3,5 @@ Pillow
 moviepy==1.0.3
 composio
 requests
+edge-tts
+numpy
