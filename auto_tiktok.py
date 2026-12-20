@@ -275,7 +275,7 @@ def creer_segment(actu, numero, total, date_str, idx):
         pas = max(0.18, (duree - 0.4) / max(1, len(liste)))
         mots = [{"texte": w, "debut": i * pas, "fin": (i + 1) * pas} for i, w in enumerate(liste)]
 
-    audio_seg = CompositeAudioClip([creer_bip_transition(), voix_clip.set_start(0.05)])
+    audio_seg = CompositeAudioClip([creer_bip_transition(), voix_clip.set_start(0.05)]).set_duration(duree)
     fond = preparer_fond(actu["image_url"], idx)
     calque = construire_calque_fixe(actu, numero, total, date_str)
     font_k = ImageFont.truetype(FONT_BOLD, 56)
@@ -308,14 +308,17 @@ if "--upload" not in sys.argv:
     ]
     video_finale = concatenate_videoclips(segments, method="compose")
 
-    if os.path.exists("fond_jt.mp3"):
+        if os.path.exists("fond_jt.mp3"):
         musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
         if musique.duration < video_finale.duration:
             from moviepy.audio.AudioClip import concatenate_audioclips
             repetitions = int(video_finale.duration // musique.duration) + 1
             musique = concatenate_audioclips([musique] * repetitions)
         musique = musique.subclip(0, video_finale.duration)
-        video_finale = video_finale.set_audio(CompositeAudioClip([video_finale.audio, musique]))
+        audio_final = CompositeAudioClip([video_finale.audio, musique]).set_duration(video_finale.duration)
+        video_finale = video_finale.set_audio(audio_final)
+   
+
 
     video_finale.write_videofile(
         "daily_news.mp4",
