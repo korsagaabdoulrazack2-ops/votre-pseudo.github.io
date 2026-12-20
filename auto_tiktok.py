@@ -19,14 +19,18 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
+IMAGES_SECOURS = [
+    "https://upload" + ".wikimedia.org/wikipedia/commons/thumb/8/8e/Ouagadougou_Avenue_Kwame_Nkrumah.jpg/1280px-Ouagadougou_Avenue_Kwame_Nkrumah.jpg",
+    "https://upload" + ".wikimedia.org/wikipedia/commons/thumb/3/31/Monument_des_H%C3%A9ros_Nationaux_%28Ouagadougou%29.jpg/1280px-Monument_des_H%C3%A9ros_Nationaux_%28Ouagadougou%29.jpg",
+    "https://upload" + ".wikimedia.org/wikipedia/commons/thumb/2/29/Place_des_Nations_Unies_Ouagadougou.jpg/1280px-Place_des_Nations_Unies_Ouagadougou.jpg",
+]
 
 def nettoyer_texte(texte):
     sans_balises = re.sub(r"<[^>]+>", " ", texte or "")
     propre = html.unescape(sans_balises)
     return re.sub(r"\s+", " ", propre).strip()
 
-
-def extraire_image_url(article):
+def extraire_image_url(article, index=0):
     if hasattr(article, "media_content") and article.media_content:
         return article.media_content[0].get("url")
     if hasattr(article, "media_thumbnail") and article.media_thumbnail:
@@ -36,8 +40,31 @@ def extraire_image_url(article):
             return lien.get("href")
     brut = getattr(article, "summary", "") or getattr(article, "description", "")
     match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', brut)
-    return match.group(1) if match else None
+    if match:
+        return match.group(1)
 
+    lien_article = article.get("link")
+    if lien_article:
+        try:
+            page = requests.get(lien_article, headers=HEADERS, timeout=8)
+            if page.ok:
+                og = re.search(
+                    r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]+content=["\']([^"\']+)["\']',
+                    page.text,
+                    re.IGNORECASE,
+                )
+                if not og:
+                    og = re.search(
+                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\']',
+                        page.text,
+                        re.IGNORECASE,
+                    )
+                if og and og.group(1).startswith("http"):
+                    return html.unescape(og.group(1))
+        except Exception:
+            pass
+
+    return IMAGES_SECOURS[index % len(IMAGES_SECOURS)]
 
 def recuperer_actus(limite=3):
     hote_g = "news" + ".google.com"
@@ -63,11 +90,13 @@ def recuperer_actus(limite=3):
             src = nom_source
             if hasattr(entry, "source") and hasattr(entry.source, "title"):
                 src = entry.source.title
+            img_url = extraire_image_url(entry, len(actus))
+            print(f"INFO {len(actus) + 1} image :", img_url)
             actus.append({
                 "titre": titre,
                 "resume": resume,
                 "source": src,
-                "image_url": extraire_image_url(entry),
+                "image_url": img_url,
             })
             if len(actus) >= limite:
                 return actus
@@ -76,13 +105,11 @@ def recuperer_actus(limite=3):
             "titre": "L'essentiel de l'actualite du jour au Burkina Faso",
             "resume": "Retrouvez les faits marquants de la matinee a Ouagadougou et dans les regions.",
             "source": "Ouaga Infos",
-            "image_url": None,
+            "image_url": IMAGES_SECOURS[0],
         })
     return actus
 
-
 def preparer_fond(image_url, index):
-    # Charge la photo de l'article en 1200x2133 (marge pour le zoom fluide)
     if image_url:
         try:
             r = requests.get(image_url, headers=HEADERS, timeout=10)
@@ -107,12 +134,10 @@ def preparer_fond(image_url, index):
         draw.line([(0, y), (1200, y)], fill=couleur, width=3)
     return fond
 
-
 def construire_calque_texte(actu, numero, total, date_str):
     calque = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(calque)
 
-    # Degrade sombre en haut et en bas pour garantir la lisibilite
     for y in range(0, 360, 2):
         alpha = int(190 * (1 - y / 360))
         draw.rectangle([(0, y), (1080, y + 2)], fill=(8, 10, 18, alpha))
@@ -120,7 +145,6 @@ def construire_calque_texte(actu, numero, total, date_str):
         alpha = int(235 * ((y - 820) / 1100))
         draw.rectangle([(0, y), (1080, y + 2)], fill=(8, 10, 18, alpha))
 
-    # Lisere Burkina Faso en haut
     draw.rectangle([(0, 0), (540, 14)], fill=(239, 43, 45, 255))
     draw.rectangle([(540, 0), (1080, 14)], fill=(0, 158, 73, 255))
 
@@ -133,11 +157,9 @@ def construire_calque_texte(actu, numero, total, date_str):
     draw.text((60, 55), "OUAGA INFOS", fill=(255, 255, 255, 255), font=f_logo)
     draw.text((60, 112), f"JOURNAL DU {date_str}", fill=(220, 226, 238, 255), font=f_bas)
 
-    # Pastille numero d'info (ex. INFO 1/3)
     draw.rounded_rectangle([(780, 55), (1020, 122)], radius=16, fill=(239, 43, 45, 255))
     draw.text((818, 69), f"INFO {numero}/{total}", fill=(255, 255, 255, 255), font=f_badge)
 
-    # Titre principal place au-dessus de la zone des boutons TikTok
     lignes_titre = textwrap.wrap(actu["titre"], width=26)[:4]
     y_cursor = 1040
     for i, ligne in enumerate(lignes_titre):
@@ -154,11 +176,9 @@ def construire_calque_texte(actu, numero, total, date_str):
     draw.text((60, 1585), f"Source : {actu['source']}", fill=(195, 205, 222, 255), font=f_bas)
     return calque
 
-
 async def synthetiser_voix(texte, chemin):
     voix = edge_tts.Communicate(texte, "fr-FR-HenriNeural", rate="+8%")
     await voix.save(chemin)
-
 
 def creer_segment(actu, numero, total, date_str, idx):
     if numero == 1:
@@ -180,7 +200,6 @@ def creer_segment(actu, numero, total, date_str, idx):
     fw, fh = fond.size
 
     def make_frame(t):
-        # Zoom lent continu de 1.00 a 1.08 (effet Ken Burns)
         progression = min(1.0, t / duree)
         zoom = 1.0 + 0.08 * progression
         cw = int(1080 / zoom)
@@ -195,7 +214,6 @@ def creer_segment(actu, numero, total, date_str, idx):
         return frame
 
     return VideoClip(make_frame, duration=duree).set_audio(audio)
-
 
 if "--upload" not in sys.argv:
     actus = recuperer_actus(limite=3)
@@ -227,20 +245,20 @@ composio = Composio(
     file_upload_dirs=[os.getcwd()],
 )
 fichier_pret = FileUploadable.from_path(
-    composio.client,
-    os.path.join(os.getcwd(), "daily_news.mp4"),
-    tool="TIKTOK_UPLOAD_VIDEO",
-    toolkit="tiktok",
-    file_upload_allowlist=[os.getcwd()],
+composio.client,
+os.path.join(os.getcwd(), "daily_news.mp4"),
+tool="TIKTOK_UPLOAD_VIDEO",
+toolkit="tiktok",
+file_upload_allowlist=[os.getcwd()],
 )
 resultat = composio.tools.execute(
-    slug="TIKTOK_UPLOAD_VIDEO",
-    arguments={
-        "file_to_upload": fichier_pret,
-        "title": legende[:150],
-    },
-    connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
-    user_id="pg-test-d412b149-23d0-42ca-b65a-4239a37f2450",
-    dangerously_skip_version_check=True,
+slug="TIKTOK_UPLOAD_VIDEO",
+arguments={
+"file_to_upload": fichier_pret,
+"title": legende[:150],
+},
+connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
+user_id="pg-test-d412b149-23d0-42ca-b65a-4239a37f2450",
+dangerously_skip_version_check=True,
 )
 print("Resultat TikTok :", resultat)
