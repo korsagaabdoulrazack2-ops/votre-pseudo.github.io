@@ -249,176 +249,201 @@ def construire_calque_fixe(actu, numero, total, date_str):
     draw.rounded_rectangle([(780, 55), (1020, 122)], radius=16, fill=(239, 43, 45, 255))
     draw.text((818, 69), f"INFO {numero}/{total}", fill=(255, 255, 255, 255), font=f_badge)
 
-titre_court = " ".join(actu["titre"].split()[:9])
-y_cursor = 1360
-for ligne in textwrap.wrap(titre_court, width=30)[:2]:
-draw.text((60, y_cursor), ligne, fill=(225, 232, 244, 255), font=f_titre)
-y_cursor += 58
-draw.text((60, 1565), f"Source : {actu['source']}", fill=(195, 205, 222, 255), font=f_bas)
-return calque
+    titre_court = " ".join(actu["titre"].split()[:9])
+    y_cursor = 1360
+    for ligne in textwrap.wrap(titre_court, width=30)[:2]:
+        draw.text((60, y_cursor), ligne, fill=(225, 232, 244, 255), font=f_titre)
+        y_cursor += 58
+
+    draw.text((60, 1565), f"Source : {actu['source']}", fill=(195, 205, 222, 255), font=f_bas)
+    return calque
+
+
 def dessiner_karaoke(draw, mots, t, font_k):
-if not mots:
-return
-idx_actif = 0
-for i, m in enumerate(mots):
-if t >= m["debut"]:
-idx_actif = i
-else:
-break
-bloc = (idx_actif // 4) * 4
-groupe = mots[bloc:bloc + 4]
-largeurs = []
-espace = 22
-for m in groupe:
-boite = draw.textbbox((0, 0), m["texte"], font=font_k)
-largeurs.append(boite[2] - boite[0])
-largeur_totale = sum(largeurs) + espace * (len(groupe) - 1)
-x = max(50, (1080 - largeur_totale) // 2)
-y = 1150
-draw.rounded_rectangle(
-[(max(36, x - 28), y - 20), (min(1044, x + largeur_totale + 28), y + 86)],
-radius=20,
-fill=(10, 12, 20, 205),
-)
-for j, m in enumerate(groupe):
-est_actif = (bloc + j) == idx_actif
-couleur = (252, 209, 22, 255) if est_actif else (255, 255, 255, 255)
-draw.text((x, y), m["texte"], fill=couleur, font=font_k, stroke_width=3, stroke_fill=(0, 0, 0, 255))
-x += largeurs[j] + espace
+    if not mots:
+        return
+    idx_actif = 0
+    for i, m in enumerate(mots):
+        if t >= m["debut"]:
+            idx_actif = i
+        else:
+            break
+
+    bloc = (idx_actif // 4) * 4
+    groupe = mots[bloc:bloc + 4]
+    largeurs = []
+    espace = 22
+    for m in groupe:
+        boite = draw.textbbox((0, 0), m["texte"], font=font_k)
+        largeurs.append(boite[2] - boite[0])
+
+    largeur_totale = sum(largeurs) + espace * (len(groupe) - 1)
+    x = max(50, (1080 - largeur_totale) // 2)
+    y = 1150
+
+    draw.rounded_rectangle(
+        [(max(36, x - 28), y - 20), (min(1044, x + largeur_totale + 28), y + 86)],
+        radius=20,
+        fill=(10, 12, 20, 205),
+    )
+
+    for j, m in enumerate(groupe):
+        est_actif = (bloc + j) == idx_actif
+        couleur = (252, 209, 22, 255) if est_actif else (255, 255, 255, 255)
+        draw.text((x, y), m["texte"], fill=couleur, font=font_k, stroke_width=3, stroke_fill=(0, 0, 0, 255))
+        x += largeurs[j] + espace
+
+
 async def synthetiser_voix_et_mots(texte, chemin_audio):
-communicate = edge_tts.Communicate(texte, "fr-FR-HenriNeural", rate="+10%")
-mots = []
-with open(chemin_audio, "wb") as f:
-async for chunk in communicate.stream():
-if chunk["type"] == "audio":
-f.write(chunk["data"])
-elif chunk["type"] == "WordBoundary":
-debut = chunk["offset"] / 10_000_000.0
-duree_mot = chunk["duration"] / 10_000_000.0
-mots.append({
-"texte": chunk["text"].upper(),
-"debut": debut,
-"fin": debut + duree_mot,
-})
-return mots
+    communicate = edge_tts.Communicate(texte, "fr-FR-HenriNeural", rate="+10%")
+    mots = []
+    with open(chemin_audio, "wb") as f:
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] == "WordBoundary":
+                debut = chunk["offset"] / 10_000_000.0
+                duree_mot = chunk["duration"] / 10_000_000.0
+                mots.append({
+                    "texte": chunk["text"].upper(),
+                    "debut": debut,
+                    "fin": debut + duree_mot,
+                })
+    return mots
+
+
 def creer_bip_transition():
-sr = 44100
-duree_bip = 0.14
-t = np.linspace(0, duree_bip, int(sr * duree_bip), endpoint=False)
-onde = 0.12 * np.sin(2 * np.pi * (520 + 280 * t / duree_bip) * t) * np.exp(-15 * t)
-stereo = np.column_stack([onde, onde])
-return AudioArrayClip(stereo, fps=sr)
+    sr = 44100
+    duree_bip = 0.14
+    t = np.linspace(0, duree_bip, int(sr * duree_bip), endpoint=False)
+    onde = 0.12 * np.sin(2 * np.pi * (520 + 280 * t / duree_bip) * t) * np.exp(-15 * t)
+    stereo = np.column_stack([onde, onde])
+    return AudioArrayClip(stereo, fps=sr)
+
+
 def creer_segment(actu, numero, total, date_str, idx):
-if numero == 1:
-narration = f"Trois infos qui bougent au Burkina ce matin, et la derniere fait reagir. Un : {actu['titre']}."
-else:
-narration = f"Info {numero} : {actu['titre']}."
-if actu["resume"]:
-narration += f" {actu['resume']}."
-if numero == total:
-narration += " Et toi, qu'en penses-tu ? Dis-le en commentaire et abonne-toi a Ouaga Infos."
-decalage_voix = 0.18
-chemin_audio = f"voix_{idx}.mp3"
-mots_bruts = asyncio.run(synthetiser_voix_et_mots(narration, chemin_audio))
-voix_clip = AudioFileClip(chemin_audio)
-duree = max(5.2, voix_clip.duration + 0.65)
-if mots_bruts:
-mots = [
-{
-"texte": m["texte"],
-"debut": m["debut"] + decalage_voix,
-"fin": m["fin"] + decalage_voix,
-}
-for m in mots_bruts
-]
-else:
-liste = [w.upper() for w in narration.split()]
-pas = max(0.18, (duree - 0.55) / max(1, len(liste)))
-mots = [
-{
-"texte": w,
-"debut": decalage_voix + i * pas,
-"fin": decalage_voix + (i + 1) * pas,
-}
-for i, w in enumerate(liste)
-]
-audio_seg = CompositeAudioClip(
-[creer_bip_transition(), voix_clip.set_start(decalage_voix)]
-).set_duration(duree)
-fond = preparer_fond(actu["image_url"], idx)
-calque = construire_calque_fixe(actu, numero, total, date_str)
-font_k = ImageFont.truetype(FONT_BOLD, 56)
-fw, fh = fond.size
-def make_frame(t):
-progression = min(1.0, t / duree)
-zoom = 1.0 + 0.05 * progression
-cw = int(1080 / zoom)
-ch = int(1920 / zoom)
-x0 = (fw - cw) // 2
-y0 = (fh - ch) // 2
-recadre = fond.crop((x0, y0, x0 + cw, y0 + ch)).resize((1080, 1920), Image.Resampling.BILINEAR)
-compose = Image.alpha_composite(recadre.convert("RGBA"), calque)
-draw_k = ImageDraw.Draw(compose)
-dessiner_karaoke(draw_k, mots, t, font_k)
-frame = np.array(compose.convert("RGB"))
-largeur = min(1080, int(((numero - 1 + progression) / total) * 1080))
-frame[1635:1647, 0:largeur] = [252, 209, 22]
-return frame
-segment = VideoClip(make_frame, duration=duree).set_audio(audio_seg)
-return segment.fadein(0.2).fadeout(0.2)
+    if numero == 1:
+        narration = f"Trois infos qui bougent au Burkina ce matin, et la derniere fait reagir. Un : {actu['titre']}."
+    else:
+        narration = f"Info {numero} : {actu['titre']}."
+    if actu["resume"]:
+        narration += f" {actu['resume']}."
+    if numero == total:
+        narration += " Et toi, qu'en penses-tu ? Dis-le en commentaire et abonne-toi a Ouaga Infos."
+
+    decalage_voix = 0.18
+    chemin_audio = f"voix_{idx}.mp3"
+    mots_bruts = asyncio.run(synthetiser_voix_et_mots(narration, chemin_audio))
+    voix_clip = AudioFileClip(chemin_audio)
+    duree = max(5.2, voix_clip.duration + 0.65)
+
+    if mots_bruts:
+        mots = [
+            {
+                "texte": m["texte"],
+                "debut": m["debut"] + decalage_voix,
+                "fin": m["fin"] + decalage_voix,
+            }
+            for m in mots_bruts
+        ]
+    else:
+        liste = [w.upper() for w in narration.split()]
+        pas = max(0.18, (duree - 0.55) / max(1, len(liste)))
+        mots = [
+            {
+                "texte": w,
+                "debut": decalage_voix + i * pas,
+                "fin": decalage_voix + (i + 1) * pas,
+            }
+            for i, w in enumerate(liste)
+        ]
+
+    audio_seg = CompositeAudioClip(
+        [creer_bip_transition(), voix_clip.set_start(decalage_voix)]
+    ).set_duration(duree)
+    fond = preparer_fond(actu["image_url"], idx)
+    calque = construire_calque_fixe(actu, numero, total, date_str)
+    font_k = ImageFont.truetype(FONT_BOLD, 56)
+    fw, fh = fond.size
+
+    def make_frame(t):
+        progression = min(1.0, t / duree)
+        zoom = 1.0 + 0.05 * progression
+        cw = int(1080 / zoom)
+        ch = int(1920 / zoom)
+        x0 = (fw - cw) // 2
+        y0 = (fh - ch) // 2
+        recadre = fond.crop((x0, y0, x0 + cw, y0 + ch)).resize((1080, 1920), Image.Resampling.BILINEAR)
+        compose = Image.alpha_composite(recadre.convert("RGBA"), calque)
+        draw_k = ImageDraw.Draw(compose)
+        dessiner_karaoke(draw_k, mots, t, font_k)
+        frame = np.array(compose.convert("RGB"))
+        largeur = min(1080, int(((numero - 1 + progression) / total) * 1080))
+        frame[1635:1647, 0:largeur] = [252, 209, 22]
+        return frame
+
+    segment = VideoClip(make_frame, duration=duree).set_audio(audio_seg)
+    return segment.fadein(0.2).fadeout(0.2)
+
+
 if "--upload" not in sys.argv:
-actus = recuperer_actus(limite=3)
-date_str = datetime.datetime.now().strftime("%d/%m/%Y")
-segments = [
-creer_segment(actu, i + 1, len(actus), date_str, i)
-for i, actu in enumerate(actus)
-]
-video_finale = concatenate_videoclips(segments, method="compose")
-if os.path.exists("fond_jt.mp3"):
-musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
-if musique.duration < video_finale.duration:
-repetitions = int(video_finale.duration // musique.duration) + 1
-musique = concatenate_audioclips([musique] * repetitions)
-musique = musique.subclip(0, video_finale.duration)
-audio_final = CompositeAudioClip([video_finale.audio, musique]).set_duration(video_finale.duration)
-video_finale = video_finale.set_audio(audio_final)
-video_finale.write_videofile(
-"daily_news.mp4",
-fps=24,
-codec="libx264",
-audio_codec="aac",
-ffmpeg_params=["-pix_fmt", "yuv420p"],
-)
-with open("titre.txt", "w", encoding="utf-8") as f:
-f.write(actus[0]["titre"])
-print("LEGENDE COMPLETE :")
-print(
-f"3 infos Burkina du jour : {actus[0]['titre']} | "
-f"Laquelle te marque le plus ? #BurkinaFaso #Ouagadougou #OuagaInfos #ActualiteBF"
-)
-sys.exit(0)
+    actus = recuperer_actus(limite=3)
+    date_str = datetime.datetime.now().strftime("%d/%m/%Y")
+    segments = [
+        creer_segment(actu, i + 1, len(actus), date_str, i)
+        for i, actu in enumerate(actus)
+    ]
+    video_finale = concatenate_videoclips(segments, method="compose")
+
+    if os.path.exists("fond_jt.mp3"):
+        musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
+        if musique.duration < video_finale.duration:
+            repetitions = int(video_finale.duration // musique.duration) + 1
+            musique = concatenate_audioclips([musique] * repetitions)
+        musique = musique.subclip(0, video_finale.duration)
+        audio_final = CompositeAudioClip([video_finale.audio, musique]).set_duration(video_finale.duration)
+        video_finale = video_finale.set_audio(audio_final)
+
+    video_finale.write_videofile(
+        "daily_news.mp4",
+        fps=24,
+        codec="libx264",
+        audio_codec="aac",
+        ffmpeg_params=["-pix_fmt", "yuv420p"],
+    )
+    with open("titre.txt", "w", encoding="utf-8") as f:
+        f.write(actus[0]["titre"])
+    print("LEGENDE COMPLETE :")
+    print(
+        f"3 infos Burkina du jour : {actus[0]['titre']} | "
+        f"Laquelle te marque le plus ? #BurkinaFaso #Ouagadougou #OuagaInfos #ActualiteBF"
+    )
+    sys.exit(0)
+
 with open("titre.txt", "r", encoding="utf-8") as f:
-titre = f.read().strip()
+    titre = f.read().strip()
+
 legende = f"3 infos Burkina du jour : {titre} #BurkinaFaso #Ouagadougou #Actualite #OuagaInfos"
+
 composio = Composio(
-api_key=os.environ["COMPOSIO_API_KEY"],
-file_upload_dirs=[os.getcwd()],
+    api_key=os.environ["COMPOSIO_API_KEY"],
+    file_upload_dirs=[os.getcwd()],
 )
 fichier_pret = FileUploadable.from_path(
-composio.client,
-os.path.join(os.getcwd(), "daily_news.mp4"),
-tool="TIKTOK_UPLOAD_VIDEO",
-toolkit="tiktok",
-file_upload_allowlist=[os.getcwd()],
+    composio.client,
+    os.path.join(os.getcwd(), "daily_news.mp4"),
+    tool="TIKTOK_UPLOAD_VIDEO",
+    toolkit="tiktok",
+    file_upload_allowlist=[os.getcwd()],
 )
 resultat = composio.tools.execute(
-slug="TIKTOK_UPLOAD_VIDEO",
-arguments={
-"file_to_upload": fichier_pret,
-"title": legende[:150],
-},
-connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
-user_id="pg-test-d412b149-23d0-42ca-b65a-4239a37f2450",
-dangerously_skip_version_check=True,
+    slug="TIKTOK_UPLOAD_VIDEO",
+    arguments={
+        "file_to_upload": fichier_pret,
+        "title": legende[:150],
+    },
+    connected_account_id=os.environ["TIKTOK_ACCOUNT_ID"],
+    user_id="pg-test-d412b149-23d0-42ca-b65a-4239a37f2450",
+    dangerously_skip_version_check=True,
 )
 print("Resultat TikTok :", resultat)
