@@ -13,7 +13,7 @@ import edge_tts
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance, ImageFilter
 from moviepy.editor import VideoClip, AudioFileClip, CompositeAudioClip, concatenate_videoclips
-from moviepy.audio.AudioClip import AudioArrayClip
+from moviepy.audio.AudioClip import AudioArrayClip, concatenate_audioclips
 from composio import Composio
 from composio.core.models._files import FileUploadable
 
@@ -38,10 +38,12 @@ MOTS_CLES_FORTS = {
     "douanes": 3, "diaspora": 3, "sécurité": 3, "securite": 3, "record": 3,
 }
 
+
 def nettoyer_texte(texte):
     sans_balises = re.sub(r"<[^>]+>", " ", texte or "")
     propre = html.unescape(sans_balises)
     return re.sub(r"\s+", " ", propre).strip()
+
 
 def charger_historique():
     if not os.path.exists(FICHIER_HISTORIQUE):
@@ -53,11 +55,13 @@ def charger_historique():
     except Exception:
         return []
 
+
 def sauver_historique(anciens, nouveaux_titres):
     cles_nouvelles = [t.lower()[:45] for t in nouveaux_titres]
     fusion = anciens + [c for c in cles_nouvelles if c not in anciens]
     with open(FICHIER_HISTORIQUE, "w", encoding="utf-8") as f:
         json.dump(fusion[-30:], f, ensure_ascii=False, indent=2)
+
 
 def calculer_score_sujet(titre, resume):
     texte = f"{titre} {resume}".lower()
@@ -65,6 +69,7 @@ def calculer_score_sujet(titre, resume):
     if 35 <= len(titre) <= 95:
         score += 2
     return score
+
 
 def extraire_image_url(article, index=0):
     if hasattr(article, "media_content") and article.media_content:
@@ -101,6 +106,7 @@ def extraire_image_url(article, index=0):
             pass
 
     return IMAGES_SECOURS[index % len(IMAGES_SECOURS)]
+
 
 def recuperer_actus(limite=3):
     hote_g = "news" + ".google.com"
@@ -167,6 +173,7 @@ def recuperer_actus(limite=3):
     sauver_historique(historique, [s["titre"] for s in selection])
     return selection
 
+
 def preparer_fond(image_url, index):
     photo = None
     if image_url:
@@ -178,12 +185,10 @@ def preparer_fond(image_url, index):
             photo = None
 
     if photo is not None:
-        # Fond plein ecran fortement floute et assombri (sans couper les visages)
         arriere = ImageOps.fit(photo, (1200, 2133), method=Image.Resampling.LANCZOS)
         arriere = arriere.filter(ImageFilter.GaussianBlur(radius=28))
         arriere = ImageEnhance.Brightness(arriere).enhance(0.42).convert("RGBA")
 
-        # Photo nette entiere centree dans un cadre arrondi propre
         carte_w = 1040
         ratio = carte_w / float(photo.width)
         carte_h = min(820, max(540, int(photo.height * ratio)))
@@ -218,6 +223,7 @@ def preparer_fond(image_url, index):
         draw.line([(0, y), (1200, y)], fill=couleur, width=3)
     return fond
 
+
 def construire_calque_fixe(actu, numero, total, date_str):
     calque = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(calque)
@@ -241,8 +247,8 @@ def construire_calque_fixe(actu, numero, total, date_str):
     draw.text((60, 112), f"EDITION DU {date_str}", fill=(220, 226, 238, 255), font=f_bas)
 
     draw.rounded_rectangle([(780, 55), (1020, 122)], radius=16, fill=(239, 43, 45, 255))
-Utilisez le code avec précaution.
-draw.text((818, 69), f"INFO {numero}/{total}", fill=(255, 255, 255, 255), font=f_badge)
+    draw.text((818, 69), f"INFO {numero}/{total}", fill=(255, 255, 255, 255), font=f_badge)
+
 titre_court = " ".join(actu["titre"].split()[:9])
 y_cursor = 1360
 for ligne in textwrap.wrap(titre_court, width=30)[:2]:
@@ -371,7 +377,6 @@ video_finale = concatenate_videoclips(segments, method="compose")
 if os.path.exists("fond_jt.mp3"):
 musique = AudioFileClip("fond_jt.mp3").volumex(0.09)
 if musique.duration < video_finale.duration:
-from moviepy.audio.AudioClip import concatenate_audioclips
 repetitions = int(video_finale.duration // musique.duration) + 1
 musique = concatenate_audioclips([musique] * repetitions)
 musique = musique.subclip(0, video_finale.duration)
@@ -388,7 +393,7 @@ with open("titre.txt", "w", encoding="utf-8") as f:
 f.write(actus[0]["titre"])
 print("LEGENDE COMPLETE :")
 print(
-f"3 infos Burkina du jour : 1) {actus[0]['titre']} | "
+f"3 infos Burkina du jour : {actus[0]['titre']} | "
 f"Laquelle te marque le plus ? #BurkinaFaso #Ouagadougou #OuagaInfos #ActualiteBF"
 )
 sys.exit(0)
